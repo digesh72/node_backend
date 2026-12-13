@@ -65,14 +65,12 @@ const userSchema = new Schema(
   },
 );
 
-userSchema.pre("save", async function (next) {
+userSchema.pre("save", async function () {
   //hashing this password before saving the data inside database and to prevent every time we save data password is hashing we are using if statement
   //isModified is mongoose method
   if (!this.isModified("password")) return;
 
   this.password = await bcrypt.hash(this.password, 10);
-
-  next();
 });
 
 //this method compare the database password and user entered password
