@@ -1,6 +1,7 @@
 import express from "express";
 import cors from "cors";
 import helmet from "helmet";
+import cookieParser from "cookie-parser";
 
 const app = express();
 
@@ -12,7 +13,7 @@ app.use(express.json({ limit: "16kb" }));
 //spaces turn into %20 kind of data we want to accept that why urlencoded is use entended means any newly formated data also we want to use
 app.use(express.urlencoded({ extended: true, limit: "16kb" }));
 app.use(express.static("public"));
-
+app.use(cookieParser());
 //cors configuration
 //if your give comma seprated value then split is automatecaly is used.
 //credentials = we can access the cookies and work with the cookies.

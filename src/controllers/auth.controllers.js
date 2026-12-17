@@ -91,4 +91,58 @@ const registerUser = asyncHandler(async (req, res) => {
     );
 });
 
-export { registerUser };
+const login = asyncHandler(async (req, res) => {
+  const { email, password, username } = req.body;
+  //if you want username and email as login field
+  // if (!username || !email) {
+  if (!email) {
+    throw new ApiError(400, "Username or email is required.");
+  }
+
+  const findUser = await User.findOne({ email });
+
+  if (!findUser) {
+    throw new ApiError(400, "User does not exists");
+  }
+
+  //check the password is correct or not
+  const isPasswordValid = await findUser.isPasswordCorrect(password);
+
+  if (!isPasswordValid) {
+    throw new ApiError(400, "Invalid credentials");
+  }
+
+  const { accessToken, refreshToken } = await generateAccessAndRefreshTokens(
+    findUser._id,
+  );
+
+  const loggedInUser = await User.findById(findUser._id).select(
+    "-password -refreshToken -emailVerificationToken -emailVerificationExpiry",
+  );
+
+  //setting up the cookies
+  const options = {
+    //only secure cookies goes here
+    //only browser can manipulate the cookies
+    httpOnly: true,
+    secure: true,
+  };
+
+  return res
+    .status(200)
+    .cookie("accessToken", accessToken, options)
+    .cookie("refreshToken", refreshToken, options)
+    .json(
+      new ApiResponse(
+        200,
+        {
+          user: loggedInUser,
+          accessToken,
+          refreshToken,
+        },
+        "User logged in successfully",
+      ),
+    );
+});
+
+export { registerUser, login };
