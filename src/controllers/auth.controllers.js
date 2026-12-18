@@ -266,7 +266,7 @@ const resendEmailVerification = asyncHandler(async (req, res) => {
 const refreshAccessToken = asyncHandler(async (req, res) => {
   //we are getting refreshToken from cookies or req.body because of verifyJWT
   const incomingRefreshToken =
-    req.cookies.refreshAccessToken || req.body.refreshToken;
+    req.cookies.refreshToken || req.body.refreshToken;
 
   if (!incomingRefreshToken) {
     throw new ApiError(401, "Unauthorized access");
