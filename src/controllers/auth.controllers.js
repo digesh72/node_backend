@@ -3,6 +3,8 @@ import { ApiResponse } from "../utils/api-response.js";
 import { ApiError } from "../utils/api-error.js";
 import { asyncHandler } from "../utils/async-handler.js";
 import { emailVerificationMailgenContent, sendEmail } from "../utils/mail.js";
+import crypto from "node:crypto";
+import jwt from "jsonwebtoken";
 
 const generateAccessAndRefreshTokens = async (userId) => {
   try {
@@ -51,6 +53,7 @@ const registerUser = asyncHandler(async (req, res) => {
     isEmailVerified: false,
   });
 
+  //generate the email verification token and tokenExpiry
   const { unHashedToken, hashedToken, tokenExpiry } =
     newUser.generateTemporaryToken();
 
@@ -170,4 +173,161 @@ const logoutUser = asyncHandler(async (req, res) => {
     .json(new ApiResponse(200, {}, "User logged out."));
 });
 
-export { registerUser, login, logoutUser };
+const getCurrentUser = asyncHandler(async (req, res) => {
+  return res
+    .status(200)
+    .json(new ApiResponse(200, req.user, "Current user fetched successfully."));
+});
+
+const verifyEmail = asyncHandler(async (req, res) => {
+  //we taking data from req.params because during register the user we are sending email verification link so throw that link we are accessing the data
+  const { verificationToken } = req.params;
+
+  if (!verificationToken) {
+    throw new ApiError(400, "Email verification token is missing");
+  }
+
+  //we are encrypt the data again
+  let hashedToken = crypto
+    .createHash("sha256")
+    .update(verificationToken)
+    .digest("hex");
+
+  //we are find the user based on emailVerificationToken and emailVerificationExpiry
+  const emailVerificationUser = await User.findOne({
+    emailVerificationToken: hashedToken,
+    emailVerificationExpiry: { $gt: Date.now() },
+  });
+
+  if (!emailVerificationUser) {
+    throw new ApiError(400, "Token is invalid or expired");
+  }
+
+  //after find the user we are clearing saved data from emailVerificationToken
+  emailVerificationUser.emailVerificationToken = undefined;
+
+  //after find the user we are clearing saved data from emailVerificationExpiry
+  emailVerificationUser.emailVerificationExpiry = undefined;
+
+  //we set false to true for the  isEmailVerified inside emailVerificationUser
+  emailVerificationUser.isEmailVerified = true;
+
+  //saving the data inside the database
+  await emailVerificationUser.save({ validateBeforeSave: false });
+
+  return res.status(200).json(
+    new ApiResponse(
+      200,
+      {
+        isEmailVerified: true,
+      },
+      "Email is verified",
+    ),
+  );
+});
+
+const resendEmailVerification = asyncHandler(async (req, res) => {
+  //this data comes from verifyJWT (authentication middleware)
+  const findLoggedInUser = await User.findById(req.user?._id);
+
+  if (!findLoggedInUser) {
+    throw new ApiError(404, "User does not exist");
+  }
+
+  if (findLoggedInUser.isEmailVerified) {
+    throw new ApiError(404, "Email is already verified");
+  }
+
+  const { unHashedToken, hashedToken, tokenExpiry } =
+    findLoggedInUser.generateTemporaryToken();
+
+  findLoggedInUser.emailVerificationToken = hashedToken;
+
+  findLoggedInUser.emailVerificationExpiry = tokenExpiry;
+
+  await findLoggedInUser.save({ validateBeforeSave: false });
+
+  await sendEmail({
+    email: findLoggedInUser?.email,
+    //this are date are goes inside options in mail.js file
+    subject: "Please verify your email",
+    mailgenContent: emailVerificationMailgenContent(
+      findLoggedInUser.username,
+      //this how we create the dynamic link for sending email verification token
+      `${req.protocol}://${req.get("host")}/api/v1/users/verify-email/${unHashedToken}`,
+    ),
+  });
+
+  return res
+    .status(200)
+    .json(new ApiResponse(200, {}, "Mail has been send to your email ID"));
+});
+
+const refreshAccessToken = asyncHandler(async (req, res) => {
+  //we are getting refreshToken from cookies or req.body because of verifyJWT
+  const incomingRefreshToken =
+    req.cookies.refreshAccessToken || req.body.refreshToken;
+
+  if (!incomingRefreshToken) {
+    throw new ApiError(401, "Unauthorized access");
+  }
+
+  try {
+    //matching the refresh token from cookies or req.body with env token
+    const decodedToken = jwt.verify(
+      incomingRefreshToken,
+      process.env.REFRESH_TOKEN_SECRET,
+    );
+
+    //find  the user based on matched token
+    const refreshTokenUser = await User.findById(decodedToken?._id);
+
+    if (!refreshTokenUser) {
+      throw new ApiError(401, "Invalid refresh token");
+    }
+
+    if (incomingRefreshToken !== refreshTokenUser?.refreshToken) {
+      throw new ApiError(401, "Refresh token in expired");
+    }
+
+    const options = {
+      httpOnly: true,
+      secure: true,
+    };
+    //if refresh token is expired then create new access token and refresh token
+    const { accessToken, refreshToken: newRefreshToken } =
+      await generateAccessAndRefreshTokens(refreshTokenUser._id);
+
+    //saving refresh token inside refreshTokenUser variable
+    refreshTokenUser.refreshToken = newRefreshToken;
+
+    //saving inside database
+    await refreshTokenUser.save();
+
+    return res
+      .status(200)
+      .cookie("accessToken", accessToken, options)
+      .cookie("refreshToken", newRefreshToken, options)
+      .json(
+        new ApiResponse(
+          200,
+          { accessToken, refreshToken: newRefreshToken },
+          "Access & Refresh Tokens",
+        ),
+      );
+  } catch (error) {
+    throw new ApiError(401, "Invalid refresh token");
+  }
+});
+
+// const getCurrentUser = asyncHandler(async (req, res) => {});
+
+export {
+  registerUser,
+  login,
+  logoutUser,
+  getCurrentUser,
+  verifyEmail,
+  resendEmailVerification,
+  refreshAccessToken,
+};
