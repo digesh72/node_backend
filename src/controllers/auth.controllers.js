@@ -18,7 +18,7 @@ const generateAccessAndRefreshTokens = async (userId) => {
     //it just populate the field inside database
     userAtRt.refreshToken = refreshToken;
 
-    //this will save only refresh token inside the database and it does not check for validate because of validatebeforeSave
+    //this will save only refresh token inside the database and it does not check for validate because of validate before Save
     await userAtRt.save({ validateBeforeSave: false });
 
     return { accessToken, refreshToken };
