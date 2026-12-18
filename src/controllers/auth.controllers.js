@@ -264,7 +264,7 @@ const resendEmailVerification = asyncHandler(async (req, res) => {
 });
 
 const refreshAccessToken = asyncHandler(async (req, res) => {
-  //we are getting refreshToken from cookies or req.body because of verifyJWT
+  //we are getting refreshToken from cookies from verifyJWT or req.body.refreshToken from login method
   const incomingRefreshToken =
     req.cookies.refreshToken || req.body.refreshToken;
 
