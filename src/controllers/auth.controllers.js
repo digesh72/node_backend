@@ -403,7 +403,31 @@ const resetForgotPassword = asyncHandler(async (req, res) => {
     .json(new ApiResponse(200, {}, "Password rest successfully"));
 });
 
-const changedCurrentPassword = asyncHandler(async (req, res) => {});
+const changedCurrentPassword = asyncHandler(async (req, res) => {
+  //this data comes from user entered from frontend
+  const { oldPassword, newPassword } = req.body;
+
+  //this req.user?._id comes from the auth.middleware.js
+  const changedPassUser = await User.findByID(req.user?._id);
+
+  if (!changedPassUser) {
+    throw new ApiError(404, "User is not registered");
+  }
+
+  //inside the user.model.js we already written password comparison method isPasswordCorrect
+  const isPasswordValid = await changedPassUser.isPasswordCorrect(oldPassword);
+
+  if (!isPasswordValid) {
+    throw new ApiError(400, "Invalid old Password");
+  }
+
+  changedPassUser.password = newPassword;
+  await changedPassUser.save({ validateBeforeSave: false });
+
+  return res
+    .status(200)
+    .json(new ApiResponse(200, {}, "Password changed successfully"));
+});
 
 export {
   registerUser,
@@ -415,4 +439,5 @@ export {
   refreshAccessToken,
   forgotPasswordRequest,
   resetForgotPassword,
+  changedCurrentPassword,
 };
