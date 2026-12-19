@@ -366,7 +366,44 @@ const forgotPasswordRequest = asyncHandler(async (req, res) => {
     );
 });
 
-// const getCurrentUser = asyncHandler(async (req, res) => {});
+const resetForgotPassword = asyncHandler(async (req, res) => {
+  //this data comes from user
+  const { resetToken } = req.params;
+
+  //this data enter by the user
+  const { newPassword } = req.body;
+  //create hashed token
+  let hashedToken = crypto
+    .createHash("sha256")
+    .update(resetToken)
+    .digest("hex");
+
+  //find the user based on hashed Token
+  const resetPasswordUser = await User.findOne({
+    forgotPasswordToken: hashedToken,
+    forgotPasswordExpiry: { $gt: Date.now() },
+  });
+
+  if (!resetPasswordUser) {
+    throw new ApiError(489, "Token is invalid or expired");
+  }
+  //removed old data
+  resetPasswordUser.forgotPasswordExpiry = undefined;
+  // removed old data
+  resetPasswordUser.forgotPasswordToken = undefined;
+
+  //set new password in the variable
+  resetPasswordUser.password = newPassword;
+
+  //save the data inside the database which is store inside the resetPasswordUser variable
+  await resetPasswordUser.save({ validateBeforeSave: false });
+
+  return res
+    .status(200)
+    .json(new ApiResponse(200, {}, "Password rest successfully"));
+});
+
+const changedCurrentPassword = asyncHandler(async (req, res) => {});
 
 export {
   registerUser,
@@ -377,4 +414,5 @@ export {
   resendEmailVerification,
   refreshAccessToken,
   forgotPasswordRequest,
+  resetForgotPassword,
 };
