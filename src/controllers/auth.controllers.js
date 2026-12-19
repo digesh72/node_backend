@@ -367,6 +367,8 @@ const forgotPasswordRequest = asyncHandler(async (req, res) => {
 });
 
 const resetForgotPassword = asyncHandler(async (req, res) => {
+  //user is not logged in and want to change the password
+
   //this data comes from user
   const { resetToken } = req.params;
 
@@ -404,6 +406,8 @@ const resetForgotPassword = asyncHandler(async (req, res) => {
 });
 
 const changedCurrentPassword = asyncHandler(async (req, res) => {
+  //here user is logged in and want to changed password
+
   //this data comes from user entered from frontend
   const { oldPassword, newPassword } = req.body;
 
