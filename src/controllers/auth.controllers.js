@@ -2,7 +2,11 @@ import { User } from "../models/user.models.js";
 import { ApiResponse } from "../utils/api-response.js";
 import { ApiError } from "../utils/api-error.js";
 import { asyncHandler } from "../utils/async-handler.js";
-import { emailVerificationMailgenContent, sendEmail } from "../utils/mail.js";
+import {
+  emailVerificationMailgenContent,
+  forgotPasswordMailgenContent,
+  sendEmail,
+} from "../utils/mail.js";
 import crypto from "node:crypto";
 import jwt from "jsonwebtoken";
 
@@ -320,6 +324,48 @@ const refreshAccessToken = asyncHandler(async (req, res) => {
   }
 });
 
+const forgotPasswordRequest = asyncHandler(async (req, res) => {
+  //taking data from request body
+  const { email } = req.body;
+
+  //find the user
+  const forgotUser = await User.findOne({ email });
+
+  if (!forgotUser) {
+    throw new ApiError(404, "User does not exists", []);
+  }
+  //create the tokens and expiry
+  const { unHashedToken, hashedToken, tokenExpiry } =
+    forgotUser.generateTemporaryToken();
+  //from user model
+  forgotUser.forgotPasswordToken = hashedToken;
+  //from user model
+  forgotUser.forgotPasswordExpiry = tokenExpiry;
+  //save the tokens and expiry
+  await forgotUser.save({ validateBeforeSave: false });
+
+  await sendEmail({
+    email: forgotUser?.email,
+    //this are date are goes inside options in mail.js file
+    subject: "Password rest request",
+    mailgenContent: forgotPasswordMailgenContent(
+      forgotUser.username,
+      //this how we create the dynamic link for sending email verification token
+      `${process.env.FORGOT_PASSWORD_REDIRECT_URL}/${unHashedToken}`,
+    ),
+  });
+
+  return res
+    .status(200)
+    .json(
+      new ApiResponse(
+        200,
+        {},
+        "Password reset mail has been send on your mail id",
+      ),
+    );
+});
+
 // const getCurrentUser = asyncHandler(async (req, res) => {});
 
 export {
@@ -330,4 +376,5 @@ export {
   verifyEmail,
   resendEmailVerification,
   refreshAccessToken,
+  forgotPasswordRequest,
 };
