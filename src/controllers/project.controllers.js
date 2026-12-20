@@ -45,11 +45,46 @@ const createProject = asyncHandler(async (req, res) => {
 });
 
 const updateProject = asyncHandler(async (req, res) => {
-  //test
+  //we are taking name and description from the user
+  const { name, description } = req.body;
+
+  //throw route we are taking project id
+  const { projectId } = req.params;
+
+  //new information is updated inside the database and return new information
+  const updatedProject = await Project.findByIdAndUpdate(
+    projectId,
+    {
+      name,
+      description,
+    },
+    {
+      after: true,
+    },
+  );
+
+  if (!updatedProject) {
+    throw new ApiError(404, "Project not found");
+  }
+
+  return res
+    .status(200)
+    .json(new ApiResponse(200, updatedProject, "Project updated successfully"));
 });
 
 const deleteProject = asyncHandler(async (req, res) => {
-  //test
+  //this projectId comes from the routes
+  const { projectId } = req.params;
+
+  const deleteProject = await Project.findByIdAndDelete(projectId);
+
+  if (!deleteProject) {
+    throw new ApiError(404, "Project not found");
+  }
+
+  return res
+    .status(200)
+    .json(200, deleteProject, "Project deleted successfully");
 });
 
 const addMembersToProject = asyncHandler(async (req, res) => {
