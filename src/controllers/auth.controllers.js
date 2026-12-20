@@ -412,7 +412,7 @@ const changedCurrentPassword = asyncHandler(async (req, res) => {
   const { oldPassword, newPassword } = req.body;
 
   //this req.user?._id comes from the auth.middleware.js
-  const changedPassUser = await User.findByID(req.user?._id);
+  const changedPassUser = await User.findById(req.user?._id);
 
   if (!changedPassUser) {
     throw new ApiError(404, "User is not registered");
