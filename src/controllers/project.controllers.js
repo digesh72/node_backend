@@ -77,7 +77,19 @@ const getProject = asyncHandler(async (req, res) => {
 });
 
 const getProjectById = asyncHandler(async (req, res) => {
-  //test
+  //get project id though routes
+  const { projectId } = req.params;
+
+  //find the project store inside findProjectId
+  const findProjectId = await Project.findById(projectId);
+
+  if (!findProjectId) {
+    throw new ApiError(404, "Project not found");
+  }
+
+  return res
+    .status(200)
+    .json(new ApiResponse(200, findProjectId, "Project fetched successfully"));
 });
 
 const createProject = asyncHandler(async (req, res) => {
