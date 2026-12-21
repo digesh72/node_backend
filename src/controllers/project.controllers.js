@@ -7,7 +7,7 @@ import { asyncHandler } from "../utils/async-handler.js";
 //   sendEmail,
 // } from "../utils/mail.js";
 // import crypto from "node:crypto";
-// import { User } from "../models/user.models.js";
+import { User } from "../models/user.models.js";
 import { Project } from "../models/project.models.js";
 import { ProjectMember } from "../models/projectmembers.models.js";
 import mongoose from "mongoose";
@@ -159,7 +159,34 @@ const deleteProject = asyncHandler(async (req, res) => {
 });
 
 const addMembersToProject = asyncHandler(async (req, res) => {
-  //test
+  const { email, role } = req.body;
+  const { projectId } = req.params;
+
+  const addUser = await User.findOne({ email });
+
+  if (!addUser) {
+    throw new ApiError(404, "User does not exists");
+  }
+
+  await ProjectMember.findByIdAndUpdate(
+    {
+      user: new mongoose.Types.ObjectId(addUser._id),
+      project: new mongoose.Types.ObjectId(projectId),
+    },
+    {
+      user: new mongoose.Types.ObjectId(addUser._id),
+      project: new mongoose.Types.ObjectId(projectId),
+      role: role,
+    },
+    {
+      after: true,
+      upsert: true,
+    },
+  );
+
+  return res
+    .status(201)
+    .json(new ApiResponse(201, {}, "Project member added successfully"));
 });
 
 const getProjectMembers = asyncHandler(async (req, res) => {
