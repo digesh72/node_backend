@@ -110,42 +110,42 @@ const getTaskById = asyncHandler(async (req, res) => {
               as: "createdBy",
               pipeline: [
                 {
-                  $project:{
-                    _id:1,
-                    username:1,
-                    fullName:1
-                    avatar:1
-                  }
-                }
-              ]
+                  $project: {
+                    _id: 1,
+                    username: 1,
+                    fullName: 1,
+                    avatar: 1,
+                  },
+                },
+              ],
             },
           },
           {
-            $addFields:{
-              createdBy:{
-                $arrayElemAt: ["createdBy", 0]
-              }
-            }
-          }
+            $addFields: {
+              createdBy: {
+                $arrayElemAt: ["createdBy", 0],
+              },
+            },
+          },
         ],
       },
     },
     {
-      $addFields:{
-        assignedTo:{
-          $arrayElemAt: ["$assignedTo",0]
-        }
-      }
-    }
+      $addFields: {
+        assignedTo: {
+          $arrayElemAt: ["$assignedTo", 0],
+        },
+      },
+    },
   ]);
 
-  if(!task || task.length === 0){
-    throw new ApiError(404, "task not found")
+  if (!task || task.length === 0) {
+    throw new ApiError(404, "task not found");
   }
 
-  return res.status(200).json(
-    new ApiResponse(200, task[0], "task fetched successfully")
-  )
+  return res
+    .status(200)
+    .json(new ApiResponse(200, task[0], "task fetched successfully"));
 });
 
 const updateTask = asyncHandler(async (req, res) => {
